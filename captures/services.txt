@@ -1,0 +1,7 @@
+NAME                 IMAGE                COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+tp10devops-api-1     tp10devops-api       "python app.py"          api       17 seconds ago   Up 13 seconds (healthy)   127.0.0.1:5000->5000/tcp
+tp10devops-db-1      postgres:15-alpine   "docker-entrypoint.s…"   db        17 seconds ago   Up 16 seconds (healthy)   5432/tcp
+tp10devops-proxy-1   nginx:1.28-alpine    "/docker-entrypoint.…"   proxy     17 seconds ago   Up 6 seconds              127.0.0.1:8080->80/tcp
+tp10devops-web-1     tp10devops-web       "docker-entrypoint.s…"   web       17 seconds ago   Up 9 seconds (healthy)    80/tcp
+tp10devops-web-2     tp10devops-web       "docker-entrypoint.s…"   web       6 seconds ago    Up 4 seconds (healthy)    80/tcp
+tp10devops-web-3     tp10devops-web       "docker-entrypoint.s…"   web       6 seconds ago    Up 4 seconds (healthy)    80/tcp
