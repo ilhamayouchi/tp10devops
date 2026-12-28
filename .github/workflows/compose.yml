@@ -1,0 +1,54 @@
+name: Docker Compose
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md', 'captures/**']
+permissions:
+  contents: read
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lancer et vérifier les trois services applicatifs
+        run: |
+          echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env
+          docker compose config -q
+          docker compose up --build -d --wait
+          curl -fsS --retry 8 --retry-all-errors localhost:8080 | grep 'Hello from the Web container!'
+          curl -fsS localhost:5000/ | jq -e '.message=="Hello from the API container!"'
+          docker compose exec -T db psql -U postgres -v ON_ERROR_STOP=1 -c "CREATE TABLE test(id SERIAL PRIMARY KEY, name TEXT); INSERT INTO test(name) VALUES ('Docker');"
+          docker compose stop
+          docker compose start
+          docker compose down
+      - name: Vérifier le volume et reconstruire les services
+        run: |
+          mkdir captures
+          docker compose build api
+          docker compose build --no-cache web
+          docker compose up -d --wait
+          docker compose exec -T db psql -U postgres -c 'SELECT * FROM test;' | tee captures/volume.txt
+          grep Docker captures/volume.txt
+          curl -fsS localhost:5000/hello | jq -e '.message=="Hello from updated API!"'
+          curl -fsS localhost:5000/data | jq -e '.postgres_version | startswith("PostgreSQL 15.")'
+      - name: Répartir les appels entre trois instances
+        run: |
+          docker compose up -d --scale web=3 --wait
+          docker compose ps | tee captures/services.txt
+          sleep 5
+          for i in {1..12}; do
+            curl -fsS -D - -o /dev/null localhost:8080 | grep -i '^X-Instance:'
+          done | sort | uniq -c | tee captures/instances.txt
+          test "$(wc -l < captures/instances.txt)" -eq 3
+          google-chrome --headless --no-sandbox --window-size=960,540 --screenshot=captures/web.png http://localhost:8080/
+          google-chrome --headless --no-sandbox --window-size=1080,200 --screenshot=captures/api.png http://localhost:5000/data
+      - uses: actions/upload-artifact@v4
+        with:
+          name: captures
+          path: captures/
+      - if: always()
+        run: |
+          docker compose logs --tail 8
+          docker compose down
